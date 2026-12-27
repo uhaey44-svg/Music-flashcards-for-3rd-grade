@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>음악 이론 스피드 플래시카드</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Jua & Noto Sans KR -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@500;700;900&display=swap" rel="stylesheet" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      font-family: 'Noto Sans KR', sans-serif;
+      background: linear-gradient(135deg, #e0f2fe 0%, #f8fafc 45%, #fef9c3 100%);
+      color: #1e293b;
+      user-select: none;
+    }
+
+    .font-display {
+      font-family: 'Jua', 'Noto Sans KR', sans-serif;
+    }
+
+    .font-dynamics {
+      font-family: 'Georgia', 'Times New Roman', serif;
+      font-style: italic;
+      font-weight: 700;
+    }
+
+    /* 3D 카드 플립 */
+    .perspective {
+      perspective: 1400px;
+    }
+
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.52s cubic-bezier(0.34, 1.32, 0.64, 1);
+      transform-style: preserve-3d;
+      cursor: pointer;
+    }
+
+    .card-inner.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: 1.75rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 18px 40px -12px rgba(15, 23, 42, 0.16), 0 4px 12px rgba(15, 23, 42, 0.06);
+      overflow: hidden;
+    }
+
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 3D 게임 버튼 */
+    .btn-3d {
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+    }
+    .btn-3d:active {
+      transform: translateY(3px);
+    }
+    .btn-3d:hover {
+      filter: brightness(1.04);
+    }
+    .btn-slate { box-shadow: 0 4px 0 #cbd5e1; }
+    .btn-slate:active { box-shadow: 0 1px 0 #cbd5e1; }
+    .btn-rose { box-shadow: 0 5px 0 #be123c; }
+    .btn-rose:active { box-shadow: 0 2px 0 #be123c; }
+    .btn-emerald { box-shadow: 0 5px 0 #047857; }
+    .btn-emerald:active { box-shadow: 0 2px 0 #047857; }
+    .btn-blue { box-shadow: 0 5px 0 #1d4ed8; }
+    .btn-blue:active { box-shadow: 0 2px 0 #1d4ed8; }
+    .btn-orange { box-shadow: 0 5px 0 #c2410c; }
+    .btn-orange:active { box-shadow: 0 2px 0 #c2410c; }
+
+    /* 타이머 긴박 애니메이션 */
+    @keyframes pulseUrgent {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.08); }
+    }
+    .timer-urgent {
+      animation: pulseUrgent 0.45s ease-in-out infinite;
+      color: #dc2626 !important;
+      border-color: #f87171 !important;
+      background-color: #fef2f2 !important;
+    }
+
+    /* 콤보 팝 */
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0.6; }
+      60% { transform: scale(1.16); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .combo-pop {
+      animation: popIn 0.3s ease-out;
+    }
+
+    /* 우측 세로 버튼 반응형 폭 (태블릿/데스크톱 160px, 좁은 화면 104px) */
+    .side-action-bar {
+      width: 160px;
+      flex-shrink: 0;
+    }
+    @media (max-width: 600px) {
+      .side-action-bar {
+        width: 104px;
+        gap: 8px;
+      }
+      .side-btn-text {
+        font-size: 0.95rem !important;
+      }
+      .side-btn-sub {
+        font-size: 0.68rem !important;
+      }
+    }
+  </style>
+</head>
+<body class="flex flex-col h-[100dvh] w-screen overflow-hidden px-2.5 sm:px-5 py-2 sm:py-3">
+  <!-- ==================== 상단 헤더 바 ==================== -->
+  <header class="flex-shrink-0 w-full max-w-6xl mx-auto">
+    <div class="bg-white/90 backdrop-blur-md border-2 border-slate-200/90 rounded-2xl px-3 sm:px-4 py-2 flex items-center justify-between gap-2 flex-wrap shadow-sm">
+      <!-- 좌측: 타이틀 + 카테고리 선택 -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <span class="font-display text-lg sm:text-xl text-slate-800 whitespace-nowrap">🎵 음악 플래시카드</span>
+        <select
+          id="category-select"
+          onchange="selectCategory(this.value)"
+          aria-label="카테고리 선택"
+          class="bg-slate-50 border-2 border-slate-200 rounded-xl px-2.5 py-1 text-xs sm:text-sm font-bold text-slate-700 focus:outline-none focus:border-blue-400 cursor-pointer"
+        >
+          <option value="all">전체 (53)</option>
+          <option value="cat1">1. 음표·쉼표 이름 (10)</option>
+          <option value="cat2">2. 음표·쉼표 박자 (10)</option>
+          <option value="cat3">3. 계이름 (8)</option>
+          <option value="cat4">4. 장단·장구 (5)</option>
+          <option value="cat5">5. 박자표 셈여림 (4)</option>
+          <option value="cat6">6. 박자표 맞히기 (4)</option>
+          <option value="cat7">7. 셈여림표 이름 (6)</option>
+          <option value="cat8">8. 셈여림표 뜻 (6)</option>
+        </select>
+      </div>
+
+      <!-- 우측: 진행률 / 정답 / 콤보 / 타이머 / 섞기 / 소리 / 초기화 -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <span id="progressBadge" class="px-2.5 py-1 rounded-xl bg-blue-50 border border-blue-200 text-blue-700 font-display text-sm sm:text-base whitespace-nowrap">
+          1 / 53
+        </span>
+
+        <span class="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 font-bold text-xs sm:text-sm whitespace-nowrap">
+          ⭕ <span id="scoreCount" class="font-display text-sm sm:text-base">0</span>
+        </span>
+
+        <span id="comboBadge" class="px-2.5 py-1 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 font-bold text-xs sm:text-sm whitespace-nowrap">
+          🔥 <span id="comboCount" class="font-display text-sm sm:text-base">0</span>
+        </span>
+
+        <div id="timerDisplayWrap" class="hidden items-center gap-1 px-2.5 py-1 rounded-xl bg-orange-50 border border-orange-200 text-orange-600 font-display text-sm sm:text-base whitespace-nowrap">
+          ⏱️ <span id="timerText">3</span>초
+        </div>
+
+        <button onclick="cycleTimerMode()" id="timerToggleBtn"
+          class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm whitespace-nowrap transition"
+          title="스피드 타이머 전환">
+          타이머 끔
+        </button>
+
+        <button onclick="shuffleDeck()"
+          class="px-2.5 py-1 rounded-xl bg-amber-300 hover:bg-amber-200 border border-amber-400 text-slate-900 font-bold text-xs sm:text-sm whitespace-nowrap transition"
+          title="카드 섞기">
+          🔀 섞기
+        </button>
+
+        <button onclick="toggleMute()" id="muteBtn"
+          class="px-2.5 py-1 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-sm transition"
+          title="효과음 켜기/끄기">
+          <span id="muteIcon">🔊</span>
+        </button>
+
+        <button onclick="restartFromBeginning()"
+          class="px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm whitespace-nowrap transition"
+          title="처음부터 다시 시작">
+          ↺ 초기화
+        </button>
+      </div>
+    </div>
+
+    <!-- 얇은 진행률 바 -->
+    <div class="w-full h-1.5 bg-white/70 rounded-full overflow-hidden mt-1.5 border border-slate-200/70">
+      <div id="progressBar" class="h-full bg-gradient-to-r from-blue-500 via-sky-400 to-emerald-400 rounded-full transition-all duration-300" style="width: 2%;"></div>
+    </div>
+  </header>
+
+  <!-- ==================== 메인 워크스페이스 (좌: 3D 카드 / 우: 세로 버튼 바) ==================== -->
+  <main class="flex-1 min-h-0 w-full max-w-6xl mx-auto flex flex-row items-stretch gap-3 sm:gap-4 py-1 sm:py-2 overflow-hidden">
+    <!-- 좌측: 3D 플립 플래시카드 영역 -->
+    <section class="flex-1 min-w-0 h-full flex items-center justify-center">
+      <div class="perspective w-full h-full max-h-[580px]">
+        <div id="cardInner" class="card-inner" onclick="flipCard()" role="button" tabindex="0" aria-label="플래시카드 뒤집기">
+          <!-- 앞면 (문제) -->
+          <div class="card-face bg-white border-4 border-sky-200 px-4 sm:px-8 py-4 sm:py-6">
+            <div class="flex items-center justify-between gap-2 flex-shrink-0">
+              <span id="frontCategoryBadge" class="px-2.5 sm:px-3 py-1 rounded-full bg-sky-100 text-sky-800 font-bold text-xs sm:text-sm truncate">
+                1. 음표·쉼표 이름
+              </span>
+              <span id="frontStatusBadge" class="px-2.5 sm:px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs sm:text-sm whitespace-nowrap">
+                카드를 눌러 정답 보기
+              </span>
+            </div>
+
+            <div id="frontContent" class="flex-1 min-h-0 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-8 px-1 overflow-hidden">
+              <!-- JS에서 SVG + 텍스트 렌더링 -->
+            </div>
+
+            <div class="text-center text-[11px] sm:text-sm text-slate-400 font-medium flex-shrink-0">
+              터치·클릭 / <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600 font-bold">Space</kbd> / <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-slate-600 font-bold">Enter</kbd> 로 뒤집기
+            </div>
+          </div>
+
+          <!-- 뒷면 (정답) -->
+          <div class="card-face card-back bg-gradient-to-br from-emerald-50 via-white to-teal-50 border-4 border-emerald-400 px-4 sm:px-8 py-4 sm:py-6">
+            <div class="flex items-center justify-between gap-2 flex-shrink-0">
+              <span id="backCategoryBadge" class="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-sm truncate">
+                1. 음표·쉼표 이름
+              </span>
+              <span class="px-2.5 sm:px-3 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs sm:text-sm whitespace-nowrap">
+                정답!
+              </span>
+            </div>
+
+            <div id="backContent" class="flex-1 min-h-0 flex flex-col items-center justify-center text-center gap-2 sm:gap-3 overflow-hidden">
+              <!-- JS에서 정답 렌더링 -->
+            </div>
+
+            <div class="text-center text-[11px] sm:text-sm text-emerald-700/80 font-bold flex-shrink-0">
+              오른쪽 [정답 (O)] 또는 [다시 (X)] 버튼을 눌러 넘어가세요!
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 우측: 세로형 액션 버튼 바 (태블릿 엄지 터치 최적화, 항상 표시) -->
+    <aside class="side-action-bar h-full flex flex-col justify-center gap-2.5 sm:gap-3" aria-label="카드 조작 버튼">
+      <!-- 1. 정답 (O) -->
+      <button onclick="markAnswer(true)"
+        class="btn-3d btn-emerald flex-1 max-h-[140px] min-h-[68px] flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-emerald-500 text-white font-display px-2 shadow-md">
+        <span class="text-2xl sm:text-3xl leading-none">⭕</span>
+        <span class="side-btn-text text-lg sm:text-2xl leading-tight whitespace-nowrap">정답 (O)</span>
+        <span class="side-btn-sub text-[10px] sm:text-xs font-sans font-bold text-emerald-100 opacity-90">단축키 O / 1</span>
+      </button>
+
+      <!-- 2. 다시 (X) -->
+      <button onclick="markAnswer(false)"
+        class="btn-3d btn-rose flex-1 max-h-[140px] min-h-[68px] flex flex-col items-center justify-center gap-0.5 rounded-2xl bg-rose-500 text-white font-display px-2 shadow-md">
+        <span class="text-2xl sm:text-3xl leading-none">❌</span>
+        <span class="side-btn-text text-lg sm:text-2xl leading-tight whitespace-nowrap">다시 (X)</span>
+        <span class="side-btn-sub text-[10px] sm:text-xs font-sans font-bold text-rose-100 opacity-90">단축키 X / 2</span>
+      </button>
+
+      <!-- 3. 다음 → -->
+      <button onclick="nextCard()"
+        class="btn-3d btn-blue h-[56px] sm:h-[64px] flex-shrink-0 flex items-center justify-center gap-1.5 rounded-2xl bg-blue-600 text-white font-display px-2">
+        <span class="side-btn-text text-base sm:text-xl whitespace-nowrap">다음</span>
+        <span class="text-lg sm:text-xl">→</span>
+      </button>
+
+      <!-- 4. ← 이전 -->
+      <button onclick="prevCard()"
+        class="btn-3d btn-slate h-[48px] sm:h-[54px] flex-shrink-0 flex items-center justify-center gap-1.5 rounded-2xl bg-white border-2 border-slate-200 text-slate-700 font-display px-2">
+        <span class="text-base sm:text-lg">←</span>
+        <span class="side-btn-text text-sm sm:text-lg whitespace-nowrap">이전</span>
+      </button>
+    </aside>
+  </main>
+
+  <!-- ==================== 최종 결과 요약 모달 ==================== -->
+  <div id="completeModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 text-center shadow-2xl border-4 border-amber-300">
+      <div id="modalEmoji" class="text-6xl mb-2">🎉</div>
+      <h2 class="font-display text-3xl sm:text-4xl text-slate-800 mb-1">라운드 완료!</h2>
+      <p id="modalHeadline" class="font-display text-xl sm:text-2xl text-blue-600 mb-4">
+        총 53장 중 0장 정답 (정답률 0%)
+      </p>
+
+      <div class="grid grid-cols-3 gap-2.5 mb-5">
+        <div class="bg-indigo-50 border-2 border-indigo-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-indigo-700 mb-0.5">🔥 최고 콤보</div>
+          <div id="modalMaxCombo" class="font-display text-2xl sm:text-3xl text-indigo-600">0</div>
+        </div>
+        <div class="bg-rose-50 border-2 border-rose-200 rounded-2xl p-3">
+          <div class="text-xs font-bold text-rose-700 mb-0.5">❌ 오답(다시)</div>
+          <div id="modalWrongCount" class="font-display text-2xl sm:text-3xl text-rose-600">0</div>
+        </div>
+        <div class="bg-slate-100 border-2 border-slate-300 rounded-2xl p-3">
+          <div class="text-xs font-bold text-slate-600 mb-0.5">⏭️ 건너뜀</div>
+          <div id="modalSkippedCount" class="font-display text-2xl sm:text-3xl text-slate-700">0</div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2.5">
+        <button id="modalRetryBtn" onclick="retryNotCorrect()"
+          class="hidden w-full px-5 py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-white font-display text-lg sm:text-xl btn-3d btn-orange">
+          '정답'이 아닌 카드만 다시 풀기
+        </button>
+        <div id="modalPerfectMsg" class="hidden w-full px-4 py-3 rounded-2xl bg-emerald-100 border-2 border-emerald-300 text-emerald-700 font-bold text-base">
+          모든 카드를 맞혔어요! 완벽해요!
+        </div>
+        <button onclick="restartFromBeginning()"
+          class="w-full px-5 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white font-display text-lg sm:text-xl btn-3d btn-blue">
+          처음부터 다시 하기
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== JavaScript 엔진 ==================== -->
+  <script>
+    // ---------- 1. Web Audio API 효과음 ----------
+    let audioCtx = null;
+    let isMuted = false;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, type = 'sine', duration = 0.12, gainVal = 0.11, delay = 0) {
+      if (isMuted) return;
+      try {
+        const ctx = getAudioCtx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+        gain.gain.setValueAtTime(gainVal, ctx.currentTime + delay);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + delay);
+        osc.stop(ctx.currentTime + delay + duration);
+      } catch (e) {}
+    }
+
+    const sfx = {
+      flip: () => {
+        playTone(520, 'triangle', 0.08, 0.08, 0);
+        playTone(700, 'triangle', 0.07, 0.06, 0.04);
+      },
+      nav: () => playTone(390, 'sine', 0.06, 0.06, 0),
+      correct: () => {
+        playTone(523.25, 'triangle', 0.13, 0.13, 0);
+        playTone(659.25, 'triangle', 0.13, 0.13, 0.07);
+        playTone(783.99, 'triangle', 0.22, 0.15, 0.14);
+      },
+      wrong: () => {
+        playTone(250, 'sawtooth', 0.13, 0.07, 0);
+        playTone(195, 'sawtooth', 0.19, 0.07, 0.09);
+      },
+      tick: () => playTone(880, 'sine', 0.045, 0.04, 0),
+      timeout: () => {
+        playTone(640, 'square', 0.11, 0.06, 0);
+        playTone(510, 'square', 0.16, 0.06, 0.11);
+      },
+      fanfare: () => {
+        playTone(523.25, 'triangle', 0.14, 0.14, 0);
+        playTone(659.25, 'triangle', 0.14, 0.14, 0.1);
+        playTone(783.99, 'triangle', 0.14, 0.14, 0.2);
+        playTone(1046.5, 'triangle', 0.34, 0.17, 0.3);
+      }
+    };
+
+    // ---------- 2. 고해상도 인라인 SVG 생성기 ----------
+    const SVG = {
+      wholeNote: () => `
+        <svg class="w-28 h-24 sm:w-36 sm:h-32 flex-shrink-0" viewBox="0 0 140 120" aria-label="온음표">
+          <ellipse cx="70" cy="60" rx="44" ry="29" fill="none" stroke="#0f172a" stroke-width="13"/>
+          <ellipse cx="70" cy="60" rx="22" ry="25" fill="none" stroke="#ffffff" stroke-width="6" transform="rotate(-24 70 60)"/>
+        </svg>`,
+      halfNote: () => `
+        <svg class="w-24 h-36 sm:w-32 sm:h-44 flex-shrink-0" viewBox="0 0 120 180" aria-label="2분음표">
+          <ellipse cx="48" cy="142" rx="30" ry="20" fill="none" stroke="#0f172a" stroke-width="10" transform="rotate(-18 48 142)"/>
+          <line x1="74" y1="136" x2="74" y2="20" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+        </svg>`,
+      quarterNote: () => `
+        <svg class="w-24 h-36 sm:w-32 sm:h-44 flex-shrink-0" viewBox="0 0 120 180" aria-label="4분음표">
+          <ellipse cx="48" cy="142" rx="30" ry="20" fill="#0f172a" transform="rotate(-18 48 142)"/>
+          <line x1="74" y1="136" x2="74" y2="20" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+        </svg>`,
+      eighthNote: () => `
+        <svg class="w-28 h-36 sm:w-36 sm:h-44 flex-shrink-0" viewBox="0 0 150 180" aria-label="8분음표">
+          <ellipse cx="48" cy="142" rx="30" ry="20" fill="#0f172a" transform="rotate(-18 48 142)"/>
+          <line x1="74" y1="136" x2="74" y2="20" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+          <path d="M74 20 C102 38 134 64 120 118 C117 82 98 62 74 50 Z" fill="#0f172a"/>
+        </svg>`,
+      sixteenthNote: () => `
+        <svg class="w-28 h-36 sm:w-36 sm:h-44 flex-shrink-0" viewBox="0 0 150 180" aria-label="16분음표">
+          <ellipse cx="48" cy="142" rx="30" ry="20" fill="#0f172a" transform="rotate(-18 48 142)"/>
+          <line x1="74" y1="136" x2="74" y2="18" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+          <path d="M74 18 C104 34 134 56 122 100 C118 70 98 52 74 42 Z" fill="#0f172a"/>
+          <path d="M74 52 C104 68 134 90 122 132 C118 104 98 86 74 76 Z" fill="#0f172a"/>
+        </svg>`,
+      wholeRest: () => `
+        <svg class="w-48 h-32 sm:w-60 sm:h-40 flex-shrink-0" viewBox="0 0 240 150" aria-label="온쉼표">
+          <line x1="15" y1="25" x2="225" y2="25" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="50" x2="225" y2="50" stroke="#0f172a" stroke-width="4"/>
+          <line x1="15" y1="75" x2="225" y2="75" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="100" x2="225" y2="100" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="125" x2="225" y2="125" stroke="#cbd5e1" stroke-width="3"/>
+          <rect x="85" y="50" width="70" height="22" fill="#0f172a" rx="2"/>
+        </svg>`,
+      halfRest: () => `
+        <svg class="w-48 h-32 sm:w-60 sm:h-40 flex-shrink-0" viewBox="0 0 240 150" aria-label="2분쉼표">
+          <line x1="15" y1="25" x2="225" y2="25" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="50" x2="225" y2="50" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="75" x2="225" y2="75" stroke="#0f172a" stroke-width="4"/>
+          <line x1="15" y1="100" x2="225" y2="100" stroke="#cbd5e1" stroke-width="3"/>
+          <line x1="15" y1="125" x2="225" y2="125" stroke="#cbd5e1" stroke-width="3"/>
+          <rect x="85" y="53" width="70" height="22" fill="#0f172a" rx="2"/>
+        </svg>`,
+      quarterRest: () => `
+        <svg class="w-24 h-36 sm:w-28 sm:h-44 flex-shrink-0" viewBox="0 0 100 180" aria-label="4분쉼표">
+          <path d="M40 18 L66 56 L42 86 L70 124 C56 116 40 124 44 140 C48 152 60 156 54 162 C38 156 26 138 30 120 C34 106 48 104 54 108 L28 74 L52 46 L34 22 Z" fill="#0f172a"/>
+        </svg>`,
+      eighthRest: () => `
+        <svg class="w-24 h-36 sm:w-28 sm:h-44 flex-shrink-0" viewBox="0 0 110 180" aria-label="8분쉼표">
+          <circle cx="42" cy="54" r="16" fill="#0f172a"/>
+          <path d="M48 64 C68 68 78 52 84 40 L52 152" fill="none" stroke="#0f172a" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`,
+      sixteenthRest: () => `
+        <svg class="w-24 h-36 sm:w-28 sm:h-44 flex-shrink-0" viewBox="0 0 120 180" aria-label="16분쉼표">
+          <circle cx="46" cy="48" r="14" fill="#0f172a"/>
+          <path d="M52 56 C70 60 80 46 86 36 L52 156" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+          <circle cx="36" cy="86" r="14" fill="#0f172a"/>
+          <path d="M42 94 C58 98 68 86 74 78" fill="none" stroke="#0f172a" stroke-width="10" stroke-linecap="round"/>
+        </svg>`,
+      staffNote: (noteY, hasLedgerLine = false) => `
+        <svg class="w-full max-w-[440px] max-h-[210px]" viewBox="0 0 460 225" aria-label="오선보 계이름 문제">
+          <line x1="20" y1="40" x2="440" y2="40" stroke="#334155" stroke-width="3.5"/>
+          <line x1="20" y1="70" x2="440" y2="70" stroke="#334155" stroke-width="3.5"/>
+          <line x1="20" y1="100" x2="440" y2="100" stroke="#334155" stroke-width="3.5"/>
+          <line x1="20" y1="130" x2="440" y2="130" stroke="#334155" stroke-width="3.5"/>
+          <line x1="20" y1="160" x2="440" y2="160" stroke="#334155" stroke-width="3.5"/>
+          <line x1="20" y1="40" x2="20" y2="160" stroke="#334155" stroke-width="4"/>
+          <line x1="440" y1="40" x2="440" y2="160" stroke="#334155" stroke-width="4"/>
+          <text x="38" y="152" font-size="155" font-family="serif" fill="#0f172a">𝄞</text>
+          ${hasLedgerLine ? `<line x1="226" y1="190" x2="314" y2="190" stroke="#0f172a" stroke-width="4.5"/>` : ''}
+          <ellipse cx="270" cy="${noteY}" rx="22" ry="14" fill="none" stroke="#2563eb" stroke-width="8" transform="rotate(-12 270 ${noteY})"/>
+        </svg>`,
+      jangguSymbol: (type) => {
+        if (type === 'dung') {
+          return `<svg class="w-28 h-28 sm:w-36 sm:h-36 flex-shrink-0" viewBox="0 0 160 160" aria-label="덩 기호">
+            <circle cx="80" cy="80" r="60" fill="none" stroke="#0f172a" stroke-width="12"/>
+            <line x1="80" y1="20" x2="80" y2="140" stroke="#0f172a" stroke-width="12"/>
+          </svg>`;
+        }
+        if (type === 'deok') {
+          return `<svg class="w-20 h-28 sm:w-28 sm:h-36 flex-shrink-0" viewBox="0 0 100 160" aria-label="덕 기호">
+            <line x1="50" y1="16" x2="50" y2="144" stroke="#0f172a" stroke-width="16" stroke-linecap="round"/>
+          </svg>`;
+        }
+        return `<svg class="w-28 h-28 sm:w-36 sm:h-36 flex-shrink-0" viewBox="0 0 160 160" aria-label="쿵 기호">
+          <circle cx="80" cy="80" r="60" fill="none" stroke="#0f172a" stroke-width="12"/>
+        </svg>`;
+      },
+      jeongganJajinmori: () => {
+        const cols = 12, w = 60, h = 92, x0 = 20, y0 = 36;
+        let lines = '';
+        for (let i = 1; i < cols; i++) {
+          const isMajor = i % 3 === 0;
+          lines += `<line x1="${x0 + i*w}" y1="${y0}" x2="${x0 + i*w}" y2="${y0+h}" stroke="${isMajor ? '#0f172a' : '#94a3b8'}" stroke-width="${isMajor ? 3.5 : 2}" ${isMajor ? '' : 'stroke-dasharray="5,5"'}/>`;
+        }
+        const marks = [
+          `<circle cx="${x0+30}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/><line x1="${x0+30}" y1="${y0+26}" x2="${x0+30}" y2="${y0+66}" stroke="#0f172a" stroke-width="4"/>`,
+          `<circle cx="${x0+3*w+30}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/>`,
+          `<circle cx="${x0+6*w+30}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/>`,
+          `<line x1="${x0+8*w+30}" y1="${y0+26}" x2="${x0+8*w+30}" y2="${y0+66}" stroke="#0f172a" stroke-width="5"/>`,
+          `<circle cx="${x0+9*w+30}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/>`
+        ].join('');
+        return `
+          <div class="flex flex-col items-center gap-2 w-full">
+            <svg class="w-full max-w-[680px] h-auto" viewBox="0 0 ${cols*w+40} 145" aria-label="자진모리장단 정간보">
+              <text x="${x0+30}" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#ea580c">(&gt;)</text>
+              <text x="${x0+8*w+30}" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#ea580c">(&gt;)</text>
+              <rect x="${x0}" y="${y0}" width="${cols*w}" height="${h}" fill="#fff" stroke="#0f172a" stroke-width="4"/>
+              ${lines}${marks}
+            </svg>
+            <div class="text-lg sm:text-2xl font-bold text-slate-600 tracking-widest">덩 · · 쿵 · · 쿵 · 덕 쿵 · ·</div>
+          </div>`;
+      },
+      jeongganSemachi: () => {
+        const cols = 9, w = 72, h = 92, x0 = 20, y0 = 36;
+        let lines = '';
+        for (let i = 1; i < cols; i++) {
+          const isMajor = i % 3 === 0;
+          lines += `<line x1="${x0 + i*w}" y1="${y0}" x2="${x0 + i*w}" y2="${y0+h}" stroke="${isMajor ? '#0f172a' : '#94a3b8'}" stroke-width="${isMajor ? 3.5 : 2}" ${isMajor ? '' : 'stroke-dasharray="5,5"'}/>`;
+        }
+        const marks = [
+          `<circle cx="${x0+36}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/><line x1="${x0+36}" y1="${y0+26}" x2="${x0+36}" y2="${y0+66}" stroke="#0f172a" stroke-width="4"/>`,
+          `<circle cx="${x0+3*w+36}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/><line x1="${x0+3*w+36}" y1="${y0+26}" x2="${x0+3*w+36}" y2="${y0+66}" stroke="#0f172a" stroke-width="4"/>`,
+          `<line x1="${x0+5*w+36}" y1="${y0+26}" x2="${x0+5*w+36}" y2="${y0+66}" stroke="#0f172a" stroke-width="5"/>`,
+          `<circle cx="${x0+6*w+36}" cy="${y0+46}" r="20" fill="none" stroke="#0f172a" stroke-width="4"/>`,
+          `<line x1="${x0+7*w+36}" y1="${y0+26}" x2="${x0+7*w+36}" y2="${y0+66}" stroke="#0f172a" stroke-width="5"/>`
+        ].join('');
+        return `
+          <div class="flex flex-col items-center gap-2 w-full">
+            <svg class="w-full max-w-[600px] h-auto" viewBox="0 0 ${cols*w+40} 145" aria-label="세마치장단 정간보">
+              <text x="${x0+36}" y="24" text-anchor="middle" font-size="18" font-weight="700" fill="#ea580c">(&gt;)</text>
+              <rect x="${x0}" y="${y0}" width="${cols*w}" height="${h}" fill="#fff" stroke="#0f172a" stroke-width="4"/>
+              ${lines}${marks}
+            </svg>
+            <div class="text-lg sm:text-2xl font-bold text-slate-600 tracking-widest">덩 · · 덩 · 덕 쿵 덕 ·</div>
+          </div>`;
+      },
+      timeSignature: (top, bottom, color = '#0f172a') => `
+        <div class="inline-flex flex-col items-center justify-center font-black leading-[0.88] text-7xl sm:text-8xl" style="color:${color}">
+          <span>${top}</span>
+          <span class="w-full h-1.5 rounded-full my-1.5" style="background:${color}"></span>
+          <span>${bottom}</span>
+        </div>`,
+      measurePattern: (symbols) => `
+        <div class="flex items-center justify-center gap-2 sm:gap-5 px-5 sm:px-9 py-5 sm:py-7 border-l-[6px] border-r-[6px] border-slate-800 bg-slate-50 rounded-xl">
+          ${symbols.map(s => `<span class="text-5xl sm:text-7xl md:text-8xl text-slate-900 leading-none">${s}</span>`).join('')}
+        </div>`
+    };
+
+    // ---------- 3. 전체 53장 플래시카드 데이터 (1~8번 카테고리) ----------
+    const ALL_CARDS = [
+      // 1. 음표/쉼표 기호의 이름 (10)
+      { id: 1, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.wholeNote()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '온음표', sub: '4/4박자 기준 4박' },
+      { id: 2, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.halfNote()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '2분음표', sub: '4/4박자 기준 2박' },
+      { id: 3, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.quarterNote()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '4분음표', sub: '4/4박자 기준 1박' },
+      { id: 4, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.eighthNote()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '8분음표', sub: '4/4박자 기준 반박 (1/2박)' },
+      { id: 5, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.sixteenthNote()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '16분음표', sub: '4/4박자 기준 반의 반박 (1/4박)' },
+      { id: 6, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.wholeRest()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '온쉼표', sub: '넷째 줄 아래에 매달려 있어요' },
+      { id: 7, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.halfRest()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '2분쉼표', sub: '셋째 줄 위에 앉아 있어요' },
+      { id: 8, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.quarterRest()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '4분쉼표', sub: '한 박을 쉬어요' },
+      { id: 9, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.eighthRest()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '8분쉼표', sub: '반 박을 쉬어요' },
+      { id: 10, cat: 'cat1', label: '1. 음표·쉼표 이름', front: () => `${SVG.sixteenthRest()}<span class="font-display text-4xl sm:text-6xl text-slate-800">의 이름</span>`, answer: '16분쉼표', sub: '반의 반 박을 쉬어요' },
+
+      // 2. 음표/쉼표 기호의 박자 (10)
+      { id: 11, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.wholeNote()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '4박', sub: '온음표 (4/4박자 기준)' },
+      { id: 12, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.halfNote()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '2박', sub: '2분음표 (4/4박자 기준)' },
+      { id: 13, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.quarterNote()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '1박', sub: '4분음표 (4/4박자 기준)' },
+      { id: 14, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.eighthNote()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '반박 (1/2박)', sub: '8분음표 (4/4박자 기준)' },
+      { id: 15, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.sixteenthNote()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '반의 반박 (1/4박)', sub: '16분음표 (4/4박자 기준)' },
+      { id: 16, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.wholeRest()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '4박', sub: '온쉼표 (4/4박자 기준)' },
+      { id: 17, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.halfRest()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '2박', sub: '2분쉼표 (4/4박자 기준)' },
+      { id: 18, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.quarterRest()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '1박', sub: '4분쉼표 (4/4박자 기준)' },
+      { id: 19, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.eighthRest()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '반박 (1/2박)', sub: '8분쉼표 (4/4박자 기준)' },
+      { id: 20, cat: 'cat2', label: '2. 음표·쉼표 박자', front: () => `${SVG.sixteenthRest()}<span class="font-display text-4xl sm:text-6xl text-blue-700">의 박자</span>`, answer: '반의 반박 (1/4박)', sub: '16분쉼표 (4/4박자 기준)' },
+
+      // 3. 계이름 (8)
+      { id: 21, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(190, true), answer: '도', sub: '아래 첫째 덧줄 (가온 도)' },
+      { id: 22, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(175), answer: '레', sub: '첫째 줄 바로 아래' },
+      { id: 23, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(160), answer: '미', sub: '첫째 줄' },
+      { id: 24, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(145), answer: '파', sub: '첫째 칸' },
+      { id: 25, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(130), answer: '솔', sub: '둘째 줄 (높은음자리표)' },
+      { id: 26, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(115), answer: '라', sub: '둘째 칸' },
+      { id: 27, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(100), answer: '시', sub: '셋째 줄' },
+      { id: 28, cat: 'cat3', label: '3. 계이름', front: () => SVG.staffNote(85), answer: '높은 도', sub: '셋째 칸' },
+
+      // 4. 장단 & 장구 구음 (5)
+      { id: 29, cat: 'cat4', label: '4. 장단·장구', front: () => SVG.jeongganJajinmori(), answer: '자진모리장단', sub: '덩 - 쿵 - 쿵 - 덕 쿵' },
+      { id: 30, cat: 'cat4', label: '4. 장단·장구', front: () => SVG.jeongganSemachi(), answer: '세마치장단', sub: '덩 - 덩 - 덕 쿵 덕' },
+      { id: 31, cat: 'cat4', label: '4. 장단·장구', front: () => `${SVG.jangguSymbol('dung')}<span class="font-display text-4xl sm:text-6xl text-orange-600">의 구음</span>`, answer: '덩', sub: '북편과 채편 함께 치기 (양손)' },
+      { id: 32, cat: 'cat4', label: '4. 장단·장구', front: () => `${SVG.jangguSymbol('deok')}<span class="font-display text-4xl sm:text-6xl text-orange-600">의 구음</span>`, answer: '덕', sub: '채편 치기 (오른손 열채)' },
+      { id: 33, cat: 'cat4', label: '4. 장단·장구', front: () => `${SVG.jangguSymbol('kung')}<span class="font-display text-4xl sm:text-6xl text-orange-600">의 구음</span>`, answer: '쿵', sub: '북편 치기 (왼손)' },
+
+      // 5. 박자표의 셈여림 (4)
+      { id: 34, cat: 'cat5', label: '5. 박자표 셈여림', front: () => `${SVG.timeSignature('2', '4')}<span class="font-display text-4xl sm:text-6xl text-purple-700">의 셈여림</span>`, answer: '강약', sub: '4분의 2박자 (강 · 약)' },
+      { id: 35, cat: 'cat5', label: '5. 박자표 셈여림', front: () => `${SVG.timeSignature('3', '4')}<span class="font-display text-4xl sm:text-6xl text-purple-700">의 셈여림</span>`, answer: '강약약', sub: '4분의 3박자 (강 · 약 · 약)' },
+      { id: 36, cat: 'cat5', label: '5. 박자표 셈여림', front: () => `${SVG.timeSignature('4', '4')}<span class="font-display text-4xl sm:text-6xl text-purple-700">의 셈여림</span>`, answer: '강약중강약', sub: '4분의 4박자 (강 · 약 · 중강 · 약)' },
+      { id: 37, cat: 'cat5', label: '5. 박자표 셈여림', front: () => `${SVG.timeSignature('6', '8')}<span class="font-display text-4xl sm:text-6xl text-purple-700">의 셈여림</span>`, answer: '강약약 중강약약', sub: '8분의 6박자' },
+
+      // 6. 한 마디 음표 보고 박자표 맞히기 (4)
+      { id: 38, cat: 'cat6', label: '6. 박자표 맞히기', front: () => `<div class="flex flex-col items-center gap-3">${SVG.measurePattern(['♪', '♪', '♪', '♪'])}<span class="text-base sm:text-xl font-bold text-purple-700">한 마디를 보고 박자표를 맞혀 보세요!</span></div>`, answer: '2/4 (4분의 2박자)', sub: '8분음표 4개 = 총 2박' },
+      { id: 39, cat: 'cat6', label: '6. 박자표 맞히기', front: () => `<div class="flex flex-col items-center gap-3">${SVG.measurePattern(['♩', '♩', '♩'])}<span class="text-base sm:text-xl font-bold text-purple-700">한 마디를 보고 박자표를 맞혀 보세요!</span></div>`, answer: '3/4 (4분의 3박자)', sub: '4분음표 3개 = 총 3박' },
+      { id: 40, cat: 'cat6', label: '6. 박자표 맞히기', front: () => `<div class="flex flex-col items-center gap-3">${SVG.measurePattern(['♩', '♪', '♪', '♩', '♪', '♪'])}<span class="text-base sm:text-xl font-bold text-purple-700">한 마디를 보고 박자표를 맞혀 보세요!</span></div>`, answer: '4/4 (4분의 4박자)', sub: '1 + 반 + 반 + 1 + 반 + 반 = 총 4박' },
+      { id: 41, cat: 'cat6', label: '6. 박자표 맞히기', front: () => `<div class="flex flex-col items-center gap-3">${SVG.measurePattern(['♪', '♪', '♪', '♪', '♪', '♪'])}<span class="text-base sm:text-xl font-bold text-purple-700">한 마디를 보고 박자표를 맞혀 보세요!</span></div>`, answer: '6/8 (8분의 6박자)', sub: '8분음표 6개 = 총 6박' },
+
+      // 7. 셈여림표의 이름 (6)
+      { id: 42, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">pp</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '피아니시모', sub: '기호: pp' },
+      { id: 43, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">p</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '피아노', sub: '기호: p' },
+      { id: 44, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">mp</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '메조피아노', sub: '기호: mp' },
+      { id: 45, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">mf</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '메조포르테', sub: '기호: mf' },
+      { id: 46, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">f</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '포르테', sub: '기호: f' },
+      { id: 47, cat: 'cat7', label: '7. 셈여림표 이름', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">ff</span><span class="font-display text-4xl sm:text-6xl text-sky-700">의 이름</span>`, answer: '포르티시모', sub: '기호: ff' },
+
+      // 8. 셈여림표의 뜻 (6)
+      { id: 48, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">pp</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '매우 여리게', sub: '피아니시모 (pp)' },
+      { id: 49, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">p</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '여리게', sub: '피아노 (p)' },
+      { id: 50, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">mp</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '조금 여리게', sub: '메조피아노 (mp)' },
+      { id: 51, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">mf</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '조금 세게', sub: '메조포르테 (mf)' },
+      { id: 52, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">f</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '세게', sub: '포르테 (f)' },
+      { id: 53, cat: 'cat8', label: '8. 셈여림표 뜻', front: () => `<span class="font-dynamics text-8xl sm:text-9xl text-slate-900">ff</span><span class="font-display text-4xl sm:text-6xl text-teal-700">의 뜻</span>`, answer: '매우 세게', sub: '포르티시모 (ff)' }
+    ];
+
+    // ---------- 4. 상태 관리 ----------
+    let currentCategory = 'all';
+    let deck = [...ALL_CARDS];
+    let currentIndex = 0;
+    let isFlipped = false;
+
+    let combo = 0;
+    let maxCombo = 0;
+    // 각 카드 id별 상태: 'correct' | 'wrong' | 'unanswered'
+    const cardStatusMap = new Map();
+
+    let timerMode = 0; // 0(끔), 3(초), 5(초)
+    let timerInterval = null;
+    let timeLeft = 0;
+
+    function resetRound(newDeck) {
+      deck = [...newDeck];
+      currentIndex = 0;
+      combo = 0;
+      maxCombo = 0;
+      cardStatusMap.clear();
+      deck.forEach(c => cardStatusMap.set(c.id, 'unanswered'));
+    }
+
+    function getRoundStats() {
+      let correct = 0, wrong = 0, unanswered = 0;
+      const notCorrectCards = [];
+      deck.forEach(card => {
+        const st = cardStatusMap.get(card.id) || 'unanswered';
+        if (st === 'correct') {
+          correct++;
+        } else if (st === 'wrong') {
+          wrong++;
+          notCorrectCards.push(card);
+        } else {
+          unanswered++;
+          notCorrectCards.push(card);
+        }
+      });
+      return { total: deck.length, correct, wrong, unanswered, notCorrectCards };
+    }
+
+    // ---------- 5. 렌더링 ----------
+    function renderCard() {
+      if (!deck.length) return;
+      const card = deck[currentIndex];
+      isFlipped = false;
+      document.getElementById('cardInner').classList.remove('is-flipped');
+
+      document.getElementById('frontCategoryBadge').textContent = card.label;
+      document.getElementById('backCategoryBadge').textContent = card.label;
+      document.getElementById('frontContent').innerHTML = card.front();
+      document.getElementById('backContent').innerHTML = `
+        <div class="font-display text-5xl sm:text-7xl text-emerald-600 leading-tight drop-shadow-sm">
+          ${card.answer}
+        </div>
+        ${card.sub ? `<p class="text-lg sm:text-2xl text-slate-600 font-bold mt-1">${card.sub}</p>` : ''}
+      `;
+
+      const status = cardStatusMap.get(card.id) || 'unanswered';
+      const statusBadge = document.getElementById('frontStatusBadge');
+      if (status === 'correct') {
+        statusBadge.textContent = '⭕ 정답 기록됨';
+        statusBadge.className = 'px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 font-bold text-xs sm:text-sm';
+      } else if (status === 'wrong') {
+        statusBadge.textContent = '❌ 다시 기록됨';
+        statusBadge.className = 'px-3 py-1 rounded-full bg-rose-100 text-rose-800 font-bold text-xs sm:text-sm';
+      } else {
+        statusBadge.textContent = '카드를 눌러 정답 보기';
+        statusBadge.className = 'px-3 py-1 rounded-full bg-amber-100 text-amber-800 font-bold text-xs sm:text-sm';
+      }
+
+      document.getElementById('progressBadge').textContent = `${currentIndex + 1} / ${deck.length}`;
+      document.getElementById('progressBar').style.width = `${((currentIndex + 1) / deck.length) * 100}%`;
+
+      updateHeaderStats();
+      startTimerIfNeeded();
+    }
+
+    function updateHeaderStats() {
+      const stats = getRoundStats();
+      document.getElementById('scoreCount').textContent = stats.correct;
+      document.getElementById('comboCount').textContent = combo;
+    }
+
+    // ---------- 6. 인터랙션 ----------
+    function selectCategory(catId) {
+      currentCategory = catId;
+      const filtered = catId === 'all' ? ALL_CARDS : ALL_CARDS.filter(c => c.cat === catId);
+      resetRound(filtered);
+      sfx.nav();
+      renderCard();
+    }
+
+    function flipCard() {
+      isFlipped = !isFlipped;
+      document.getElementById('cardInner').classList.toggle('is-flipped', isFlipped);
+      sfx.flip();
+      if (isFlipped) stopTimer();
+    }
+
+    function prevCard() {
+      if (currentIndex > 0) {
+        currentIndex--;
+        sfx.nav();
+        renderCard();
+      }
+    }
+
+    function nextCard() {
+      if (currentIndex < deck.length - 1) {
+        currentIndex++;
+        sfx.nav();
+        renderCard();
+      } else {
+        showCompleteModal();
+      }
+    }
+
+    function markAnswer(isCorrect) {
+      const card = deck[currentIndex];
+      if (!card) return;
+
+      const prevStatus = cardStatusMap.get(card.id) || 'unanswered';
+      cardStatusMap.set(card.id, isCorrect ? 'correct' : 'wrong');
+
+      if (isCorrect) {
+        if (prevStatus !== 'correct') {
+          combo++;
+          if (combo > maxCombo) maxCombo = combo;
+        }
+        sfx.correct();
+        const badge = document.getElementById('comboBadge');
+        badge.classList.remove('combo-pop');
+        void badge.offsetWidth;
+        badge.classList.add('combo-pop');
+      } else {
+        combo = 0;
+        sfx.wrong();
+      }
+
+      updateHeaderStats();
+
+      if (currentIndex < deck.length - 1) {
+        currentIndex++;
+        setTimeout(() => renderCard(), 130);
+      } else {
+        setTimeout(() => showCompleteModal(), 180);
+      }
+    }
+
+    function shuffleDeck() {
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      currentIndex = 0;
+      sfx.flip();
+      renderCard();
+    }
+
+    // ---------- 7. 타이머 & 소리 ----------
+    function cycleTimerMode() {
+      if (timerMode === 0) timerMode = 3;
+      else if (timerMode === 3) timerMode = 5;
+      else timerMode = 0;
+
+      const btn = document.getElementById('timerToggleBtn');
+      btn.textContent = timerMode === 0 ? '타이머 끔' : `타이머 ${timerMode}초`;
+      btn.className = timerMode === 0
+        ? 'px-2.5 py-1 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-700 font-bold text-xs sm:text-sm whitespace-nowrap transition'
+        : 'px-2.5 py-1 rounded-xl bg-orange-500 hover:bg-orange-400 border border-orange-600 text-white font-bold text-xs sm:text-sm whitespace-nowrap transition';
+
+      startTimerIfNeeded();
+    }
+
+    function stopTimer() {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+      }
+      document.getElementById('timerDisplayWrap').classList.remove('timer-urgent');
+    }
+
+    function startTimerIfNeeded() {
+      stopTimer();
+      const wrap = document.getElementById('timerDisplayWrap');
+      const text = document.getElementById('timerText');
+
+      if (timerMode === 0) {
+        wrap.classList.add('hidden');
+        wrap.classList.remove('flex');
+        return;
+      }
+
+      wrap.classList.remove('hidden');
+      wrap.classList.add('flex');
+      timeLeft = timerMode;
+      text.textContent = timeLeft;
+
+      timerInterval = setInterval(() => {
+        timeLeft--;
+        if (timeLeft > 0) {
+          text.textContent = timeLeft;
+          if (timeLeft === 1) wrap.classList.add('timer-urgent');
+          sfx.tick();
+        } else {
+          text.textContent = '0';
+          stopTimer();
+          sfx.timeout();
+          if (!isFlipped) {
+            isFlipped = true;
+            document.getElementById('cardInner').classList.add('is-flipped');
+          }
+        }
+      }, 1000);
+    }
+
+    function toggleMute() {
+      isMuted = !isMuted;
+      document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊';
+    }
+
+    // ---------- 8. 결과 요약 모달 ----------
+    function showCompleteModal() {
+      stopTimer();
+      sfx.fanfare();
+
+      const stats = getRoundStats();
+      const rate = stats.total ? Math.round((stats.correct / stats.total) * 100) : 0;
+
+      document.getElementById('modalEmoji').textContent = stats.notCorrectCards.length === 0 ? '🏆' : '🎉';
+      document.getElementById('modalHeadline').textContent = `총 ${stats.total}장 중 ${stats.correct}장 정답 (정답률 ${rate}%)`;
+      document.getElementById('modalMaxCombo').textContent = maxCombo;
+      document.getElementById('modalWrongCount').textContent = stats.wrong;
+      document.getElementById('modalSkippedCount').textContent = stats.unanswered;
+
+      const retryBtn = document.getElementById('modalRetryBtn');
+      const perfectMsg = document.getElementById('modalPerfectMsg');
+
+      if (stats.notCorrectCards.length > 0) {
+        retryBtn.textContent = `'정답'이 아닌 카드만 다시 풀기 (${stats.notCorrectCards.length}장)`;
+        retryBtn.classList.remove('hidden');
+        perfectMsg.classList.add('hidden');
+      } else {
+        retryBtn.classList.add('hidden');
+        perfectMsg.classList.remove('hidden');
+      }
+
+      document.getElementById('completeModal').classList.remove('hidden');
+    }
+
+    function retryNotCorrect() {
+      const { notCorrectCards } = getRoundStats();
+      document.getElementById('completeModal').classList.add('hidden');
+      if (notCorrectCards.length === 0) return;
+      resetRound(notCorrectCards);
+      sfx.nav();
+      renderCard();
+    }
+
+    function restartFromBeginning() {
+      document.getElementById('completeModal').classList.add('hidden');
+      const fullDeck = currentCategory === 'all' ? ALL_CARDS : ALL_CARDS.filter(c => c.cat === currentCategory);
+      resetRound(fullDeck);
+      sfx.nav();
+      renderCard();
+    }
+
+    // ---------- 9. 키보드 단축키 ----------
+    document.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+      if (!document.getElementById('completeModal').classList.contains('hidden')) return;
+
+      const key = e.key.toLowerCase();
+      if (e.code === 'Space' || e.key === 'Enter') {
+        e.preventDefault();
+        flipCard();
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        prevCard();
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        nextCard();
+      } else if (key === 'o' || e.key === '1') {
+        e.preventDefault();
+        markAnswer(true);
+      } else if (key === 'x' || e.key === '2') {
+        e.preventDefault();
+        markAnswer(false);
+      }
+    });
+
+    // ---------- 10. 초기화 ----------
+    window.addEventListener('DOMContentLoaded', () => {
+      resetRound(ALL_CARDS);
+      renderCard();
+    });
+  </script>
+</body>
+</html>
